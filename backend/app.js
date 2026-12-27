@@ -1,0 +1,164 @@
+import express from 'express'
+import { rateLimit } from 'express-rate-limit'
+import { endSession, getUser, hashPassword, loadUser, startSession, verifyPassword } from './auth.js'
+import { db } from './db.js'
+import { flipbookConfig, isFlipbookSlug, signFlipbookToken } from './flipbook.js'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const plans = [
+  { id: 'monthly', name: 'รายเดือน', price: 99, days: 30 },
+  { id: 'yearly', name: 'รายปี', price: 990, days: 365 },
+]
+
+const summaryColumns = `id, category, title, summary, image, image_alt AS imageAlt,
+  premium, views, published_at AS publishedAt`
+const toArticle = (row) => ({ ...row, premium: row.premium === 1 })
+
+export const app = express()
+
+app.use('/api', (req, res, next) => {
+  // Responses depend on who is signed in, so shared caches must not keep them.
+  res.set('Cache-Control', 'private, no-cache')
+  next()
+})
+app.use(express.json())
+app.use('/api', loadUser)
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' })
+})
+
+// --- Accounts ---
+
+const credentialLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'ลองหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่' },
+})
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '')
+
+app.post('/api/auth/register', credentialLimit, async (req, res) => {
+  const name = text(req.body?.name)
+  const email = text(req.body?.email).toLowerCase()
+  const password = req.body?.password
+
+  if (!name || name.length > 80) {
+    return res.status(400).json({ error: 'กรุณากรอกชื่อ ไม่เกิน 80 ตัวอักษร' })
+  }
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'รูปแบบอีเมลไม่ถูกต้อง' })
+  }
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return res.status(400).json({ error: 'รหัสผ่านต้องยาว 8–128 ตัวอักษร' })
+  }
+
+  const passwordHash = await hashPassword(password)
+  const result = db.prepare(`
+    INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT (email) DO NOTHING`).run(name, email, passwordHash, Date.now())
+  if (result.changes === 0) {
+    return res.status(409).json({ error: 'อีเมลนี้มีบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบ' })
+  }
+
+  endSession(req, res)
+  startSession(res, result.lastInsertRowid)
+  res.status(201).json({ user: getUser(result.lastInsertRowid) })
+})
+
+app.post('/api/auth/login', credentialLimit, async (req, res) => {
+  const email = text(req.body?.email).toLowerCase()
+  const password = typeof req.body?.password === 'string' ? req.body.password.slice(0, 129) : ''
+  const row = db.prepare('SELECT id, password_hash FROM users WHERE email = ?').get(email)
+
+  if (!(await verifyPassword(password, row?.password_hash)) || !row) {
+    return res.status(401).json({ error: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' })
+  }
+  endSession(req, res)
+  startSession(res, row.id)
+  res.json({ user: getUser(row.id) })
+})
+
+app.post('/api/auth/logout', (req, res) => {
+  endSession(req, res)
+  res.status(204).end()
+})
+
+app.get('/api/auth/me', (req, res) => {
+  res.json({ user: req.user })
+})
+
+// --- Subscription ---
+
+app.get('/api/plans', (req, res) => {
+  res.json({ plans })
+})
+
+// DEMO: grants access without charging. Before launch, this must only run
+// after a payment provider has confirmed the payment (server-side webhook).
+app.post('/api/subscription', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบก่อนสมัครสมาชิก' })
+  if (req.user.subscription) return res.status(409).json({ error: 'คุณเป็นสมาชิกอยู่แล้ว' })
+
+  const plan = plans.find((p) => p.id === req.body?.planId)
+  if (!plan) return res.status(400).json({ error: 'ไม่พบแพ็กเกจที่เลือก' })
+
+  const now = Date.now()
+  db.prepare(`
+    INSERT INTO subscriptions (user_id, plan_id, starts_at, expires_at) VALUES (?, ?, ?, ?)`,
+  ).run(req.user.id, plan.id, now, now + plan.days * DAY_MS)
+  res.status(201).json({ user: getUser(req.user.id) })
+})
+
+// --- News ---
+
+app.get('/api/articles', (req, res) => {
+  const category = text(req.query.category)
+  const rows = db.prepare(`
+    SELECT ${summaryColumns} FROM articles
+    WHERE ? = '' OR category = ?
+    ORDER BY published_at DESC LIMIT 60`).all(category, category)
+  res.json({ articles: rows.map(toArticle) })
+})
+
+app.get('/api/articles/:id', (req, res) => {
+  const row = db.prepare(`
+    UPDATE articles SET views = views + 1 WHERE id = ?
+    RETURNING ${summaryColumns}, body`).get(req.params.id)
+  if (!row) return res.status(404).json({ error: 'ไม่พบข่าวนี้' })
+
+  const article = toArticle(row)
+  const paragraphs = row.body.split('\n\n')
+  const locked = article.premium && !req.user?.subscription
+  res.json({ article: { ...article, locked, body: locked ? paragraphs.slice(0, 1) : paragraphs } })
+})
+
+// --- E-newspaper (Flipbook iframe) ---
+
+app.get('/api/flipbook/:slug', (req, res) => {
+  const { slug } = req.params
+  if (!isFlipbookSlug(slug)) return res.status(404).json({ error: 'ไม่พบฉบับนี้' })
+  if (!req.user) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' })
+  if (!req.user.subscription) return res.status(403).json({ error: 'เฉพาะสมาชิกเท่านั้น' })
+
+  const config = flipbookConfig()
+  if (!config) {
+    console.error('Set FLIPBOOK_ORIGIN and EMBED_TOKEN_SECRET (32+ characters) in backend/.env')
+    return res.status(503).json({ error: 'ยังเปิดอ่านฉบับพิมพ์ไม่ได้ในขณะนี้' })
+  }
+  res.set('Cache-Control', 'no-store')
+  res.json({ origin: config.origin, token: signFlipbookToken(req.user, slug, config.secret) })
+})
+
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'ไม่พบข้อมูลที่ร้องขอ' })
+})
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error)
+  const status = error.status ?? 500
+  if (status >= 500) console.error(error)
+  res.status(status).json({ error: status >= 500 ? 'ระบบขัดข้อง กรุณาลองใหม่' : 'คำขอไม่ถูกต้อง' })
+})
