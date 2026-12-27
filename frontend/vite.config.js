@@ -5,6 +5,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Fixed: the Flipbook only accepts parent origins listed in its VITE_EMBED_ORIGINS.
+    port: 5176,
+    strictPort: true,
     proxy: {
       '/api': 'http://localhost:3000',
     },
