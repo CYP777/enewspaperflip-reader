@@ -78,7 +78,7 @@ export default function Layout() {
       <footer>
         <div className="wrap">
           <strong>{SITE}</strong>
-          <p>ข่าวและภาพทั้งหมดเป็นเนื้อหาสมมติสำหรับสาธิตระบบ</p>
+          <p>บทความข่าวบนเว็บเป็นเนื้อหาสมมติสำหรับสาธิตระบบ ไม่รวมหนังสือพิมพ์ฉบับพิมพ์</p>
         </div>
       </footer>
       <ScrollRestoration />

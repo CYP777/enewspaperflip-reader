@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 import { useApi } from '../api.js'
+import Cover from '../Cover.jsx'
 import { formatDate, formatMonth, SITE, todaySlug } from '../news.js'
 import { EditionError } from './Read.jsx'
 
@@ -32,7 +33,7 @@ export default function Editions() {
           {data.editions.map((e) => (
             <li key={e.slug}>
               <Link to={`/read/${e.slug}`}>
-                <img src={e.cover} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                <Cover edition={e} size="small" />
                 {e.title ?? formatDate(new Date(e.date))}
                 {e.title && <small>{formatDate(new Date(e.date))}</small>}
               </Link>

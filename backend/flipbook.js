@@ -17,19 +17,31 @@ const sign = (claims, secret) => {
   return `${content}.${createHmac('sha256', secret).update(content).digest('base64url')}`
 }
 
-// Published editions, newest first. The catalog token stays on this server and cannot open pages.
-export async function listEditions({ api, secret }, month) {
+// The catalog token stays on this server and cannot open pages.
+function fetchIssues({ api, secret }, path) {
   const token = sign({ scope: 'catalog', exp: Math.floor(Date.now() / 1000) + 60 }, secret)
-  const query = month ? `?month=${month}` : ''
-  const res = await fetch(`${api}/api/issues/catalog${query}`, {
+  return fetch(`${api}/api/issues/${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(10_000),
   })
+}
+
+// Published editions, newest first.
+export async function listEditions(config, month) {
+  const res = await fetchIssues(config, month ? `catalog?month=${month}` : 'catalog')
   if (!res.ok) throw new Error(`Flipbook catalog responded ${res.status}`)
   // Documents without a date or code cannot be opened at /read/<slug>.
   return (await res.json())
     .filter((e) => isFlipbookSlug(e.slug))
     .map((e) => ({ slug: e.slug, date: e.issueDate, title: e.issueTitle, cover: e.coverThumbUrl }))
+}
+
+// Sharp cover (WebP), or null when the edition has none to show.
+export async function getCover(config, slug, size) {
+  const res = await fetchIssues(config, `${slug}/cover?size=${size}`)
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`Flipbook cover responded ${res.status}`)
+  return Buffer.from(await res.arrayBuffer())
 }
 
 // HS256 JWT that the Flipbook iframe exchanges for one document. The contract

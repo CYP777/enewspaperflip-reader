@@ -14,6 +14,7 @@ const format = (options) => {
   return (value) => formatter.format(value)
 }
 export const formatDate = format({ dateStyle: 'long' })
+export const formatShortDate = format({ dateStyle: 'medium' })
 export const formatMonth = (day) => format({ month: 'long', year: 'numeric' })(new Date(day))
 export const formatToday = format({ dateStyle: 'full' })
 export const formatDateTime = format({ dateStyle: 'medium', timeStyle: 'short' })

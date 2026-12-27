@@ -2,7 +2,7 @@ import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { endSession, getUser, hashPassword, loadUser, startSession, verifyPassword } from './auth.js'
 import { db } from './db.js'
-import { flipbookConfig, isFlipbookSlug, listEditions, signFlipbookToken } from './flipbook.js'
+import { flipbookConfig, getCover, isFlipbookSlug, listEditions, signFlipbookToken } from './flipbook.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const plans = [
@@ -172,16 +172,31 @@ app.get('/api/editions', requireFlipbook, (req, res) => {
   return sendEditions(req, res, month, (editions) => ({ editions }))
 })
 
-// The newest daily newspaper, or the newest document when there is none.
+// Recent daily newspapers, newest first, or other documents when there are none.
 app.get('/api/editions/latest', requireFlipbook, (req, res) =>
-  sendEditions(req, res, null, (editions) => ({
-    slug: (editions.find((e) => e.slug === e.date) ?? editions[0])?.slug ?? null,
-  })))
+  sendEditions(req, res, null, (editions) => {
+    const daily = editions.filter((e) => e.slug === e.date)
+    return { editions: daily.length > 0 ? daily : editions }
+  }))
 
-app.get('/api/flipbook/:slug', (req, res, next) => {
+function requireSlug(req, res, next) {
   if (!isFlipbookSlug(req.params.slug)) return res.status(404).json({ error: 'ไม่พบฉบับนี้' })
   next()
-}, requireFlipbook, (req, res) => {
+}
+
+app.get('/api/editions/:slug/cover', requireSlug, requireFlipbook, async (req, res) => {
+  let cover
+  try {
+    cover = await getCover(req.flipbook, req.params.slug, req.query.size === 'small' ? 'small' : 'large')
+  } catch (error) {
+    console.error(error)
+    return res.status(502).json({ error: 'โหลดภาพปกไม่สำเร็จ' })
+  }
+  if (!cover) return res.status(404).json({ error: 'ไม่พบภาพปก' })
+  res.set('Cache-Control', 'private, max-age=300').type('webp').send(cover)
+})
+
+app.get('/api/flipbook/:slug', requireSlug, requireFlipbook, (req, res) => {
   const { origin, secret } = req.flipbook
   res.json({ origin, token: signFlipbookToken(req.user, req.params.slug, secret) })
 })

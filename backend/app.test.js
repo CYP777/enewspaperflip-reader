@@ -20,6 +20,8 @@ let server, base
 before(async () => {
   catalog = createServer((req, res) => {
     catalogRequest = req
+    if (req.url === '/api/issues/2026-12-17/cover?size=large') return res.writeHead(200).end('cover-bytes')
+    if (req.url.includes('/cover?')) return res.writeHead(404).end()
     res.writeHead(catalogStatus, { 'Content-Type': 'application/json' }).end(JSON.stringify(editions))
   }).listen(0)
   await new Promise((resolve) => catalog.once('listening', resolve))
@@ -96,9 +98,16 @@ test('register, paywall, subscribe, expiry, logout', async () => {
   assert.equal(catalogRequest.url, '/api/issues/catalog?month=2026-12')
   const catalogClaims = JSON.parse(Buffer.from(catalogRequest.headers.authorization.split('.')[1], 'base64url'))
   assert.equal(catalogClaims.scope, 'catalog')
-  assert.equal((await call('/editions/latest', { cookie })).data.slug, '2026-12-17')
+  const latest = (await call('/editions/latest', { cookie })).data.editions
+  assert.deepEqual(latest.map((e) => e.slug), ['2026-12-17'])
   assert.equal((await call('/editions?month=2026-13', { cookie })).status, 400)
   assert.equal((await call('/editions/latest')).status, 401)
+  const cover = await fetch(`${base}/editions/2026-12-17/cover`, { headers: { cookie } })
+  assert.equal(cover.headers.get('content-type'), 'image/webp')
+  assert.equal(await cover.text(), 'cover-bytes')
+  assert.equal((await call('/editions/magazine-0001/cover?size=small', { cookie })).status, 404)
+  assert.equal(catalogRequest.url, '/api/issues/magazine-0001/cover?size=small')
+  assert.equal((await call('/editions/2026-12-17/cover')).status, 401)
   catalogStatus = 500
   assert.equal((await call('/editions/latest', { cookie })).status, 502)
   catalogStatus = 200
@@ -106,6 +115,7 @@ test('register, paywall, subscribe, expiry, logout', async () => {
   db.prepare('UPDATE subscriptions SET expires_at = ?').run(Date.now() - 1)
   assert.equal((await call(edition, { cookie })).status, 403)
   assert.equal((await call('/editions/latest', { cookie })).status, 403)
+  assert.equal((await call('/editions/2026-12-17/cover', { cookie })).status, 403)
   assert.equal((await call(path, { cookie })).data.article.locked, true)
 
   assert.equal((await call('/auth/logout', { cookie, body: {} })).status, 204)
