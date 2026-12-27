@@ -56,10 +56,8 @@ export default function Layout() {
                 <button type="button" className="link" onClick={logout}>ออกจากระบบ</button>
               </>
             )}
-            {user !== undefined && (
-              <Link to="/subscribe" className="button gold">
-                {user?.subscription ? 'สมาชิกของฉัน' : 'สมัครสมาชิก'}
-              </Link>
+            {user !== undefined && !user?.subscription && (
+              <Link to="/newspaper" className="button gold">สมัครสมาชิก</Link>
             )}
           </div>
         </div>
@@ -69,7 +67,7 @@ export default function Layout() {
             {Object.entries(categories).map(([slug, name]) => (
               <NavLink key={slug} to={`/category/${slug}`}>{name}</NavLink>
             ))}
-            <NavLink to="/read">อ่านฉบับพิมพ์</NavLink>
+            <NavLink to="/newspaper">อ่านฉบับพิมพ์</NavLink>
           </div>
         </nav>
       </header>

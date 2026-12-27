@@ -6,12 +6,9 @@ import {
 import { db } from './db.js'
 import { demoMode } from './demo.js'
 import { flipbookConfig, getCover, isFlipbookSlug, listEditions, signFlipbookToken } from './flipbook.js'
-
-const DAY_MS = 24 * 60 * 60 * 1000
-const plans = [
-  { id: 'monthly', name: 'รายเดือน', price: 99, days: 30 },
-  { id: 'yearly', name: 'รายปี', price: 990, days: 365 },
-]
+import {
+  applyPaymentEvent, createPayment, getPayment, plans, sendMockWebhook, verifyWebhook, webhookSecret,
+} from './payments.js'
 
 const summaryColumns = `id, category, title, summary, image, image_alt AS imageAlt,
   premium, views, published_at AS publishedAt`
@@ -27,6 +24,28 @@ app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'private, no-cache')
   next()
 })
+
+// Called by the payment provider. The signature covers the exact bytes, so this runs before JSON parsing.
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const secret = webhookSecret()
+  if (!secret) return res.status(503).json({ error: 'webhook is not configured' })
+  if (!Buffer.isBuffer(req.body) || !verifyWebhook(req.body, req.get('Payment-Signature'), secret)) {
+    return res.status(400).json({ error: 'invalid signature' })
+  }
+  let event
+  try {
+    event = JSON.parse(req.body)
+  } catch {
+    return res.status(400).json({ error: 'invalid JSON' })
+  }
+  const error = applyPaymentEvent(event)
+  if (error) {
+    console.error(`Payment webhook rejected: ${error}`)
+    return res.status(422).json({ error })
+  }
+  res.json({ received: true })
+})
+
 app.use(express.json())
 app.use('/api', loadUser)
 
@@ -129,20 +148,40 @@ app.get('/api/plans', (req, res) => {
   res.json({ plans })
 })
 
-// DEMO: grants access without charging. Before launch, this must only run
-// after a payment provider has confirmed the payment (server-side webhook).
-app.post('/api/subscription', (req, res) => {
-  if (!req.user) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบก่อนสมัครสมาชิก' })
-  if (req.user.subscription) return res.status(409).json({ error: 'คุณเป็นสมาชิกอยู่แล้ว' })
+function requireUser(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' })
+  next()
+}
 
+// Access is granted only by the webhook above, never by a request from the browser.
+app.post('/api/payments', requireUser, (req, res) => {
+  if (req.user.subscription) return res.status(409).json({ error: 'คุณเป็นสมาชิกอยู่แล้ว' })
   const plan = plans.find((p) => p.id === req.body?.planId)
   if (!plan) return res.status(400).json({ error: 'ไม่พบแพ็กเกจที่เลือก' })
+  if (!demoMode()) {
+    console.error('No payment provider is connected (see README)')
+    return res.status(503).json({ error: 'ยังไม่เปิดรับชำระเงินในขณะนี้' })
+  }
+  res.status(201).json({ payment: createPayment(req.user.id, plan) })
+})
 
-  const now = Date.now()
-  db.prepare(`
-    INSERT INTO subscriptions (user_id, plan_id, starts_at, expires_at) VALUES (?, ?, ?, ?)`,
-  ).run(req.user.id, plan.id, now, now + plan.days * DAY_MS)
-  res.status(201).json({ user: getUser(req.user.id) })
+function requirePayment(req, res, next) {
+  req.payment = getPayment(req.params.id, req.user.id)
+  if (!req.payment) return res.status(404).json({ error: 'ไม่พบรายการชำระเงินนี้' })
+  next()
+}
+
+app.get('/api/payments/:id', requireUser, requirePayment, (req, res) => {
+  res.json({ payment: req.payment })
+})
+
+// The buttons on the mock provider's page.
+app.post('/api/payments/:id/mock', requireUser, requirePayment, async (req, res) => {
+  if (!demoMode()) return res.status(404).json({ error: 'ไม่พบข้อมูลที่ร้องขอ' })
+  if (req.payment.status !== 'pending') return res.status(409).json({ error: 'รายการนี้ดำเนินการไปแล้ว' })
+  if (typeof req.body?.success !== 'boolean') return res.status(400).json({ error: 'คำขอไม่ถูกต้อง' })
+  await sendMockWebhook(`http://localhost:${req.socket.localPort}/api/payments/webhook`, req.payment, req.body.success)
+  res.json({ payment: getPayment(req.payment.id, req.user.id) })
 })
 
 // --- News ---

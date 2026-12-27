@@ -31,7 +31,7 @@ export default function Read() {
       {heading}
       <h1 className="sr-only">{title}</h1>
       <div className="epaper-bar">
-        <Link to="/read" aria-label="กลับไปหน้าเลือกฉบับ">
+        <Link to="/newspaper" aria-label="กลับไปหน้าเลือกฉบับ">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg>
         </Link>
         <select aria-label="เลือกฉบับ" value={slug} onChange={(e) => navigate(`/read/${e.target.value}`)}>

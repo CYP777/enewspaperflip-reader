@@ -4,8 +4,10 @@ import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 import { app } from './app.js'
 import { db } from './db.js'
+import { signWebhook } from './payments.js'
 
 process.env.DEMO_MODE = '1'
+process.env.PAYMENT_WEBHOOK_SECRET = 'webhook-secret-'.repeat(3)
 process.env.FLIPBOOK_ORIGIN = 'http://flipbook.test'
 process.env.EMBED_TOKEN_SECRET = 'test-secret-'.repeat(4)
 
@@ -62,7 +64,7 @@ test('register, paywall, subscribe, expiry, logout', async () => {
   const anonymous = (await call(path)).data.article
   assert.equal(anonymous.locked, true)
   assert.equal(anonymous.body.length, 1)
-  assert.equal((await call('/subscription', { body: { planId: 'monthly' } })).status, 401)
+  assert.equal((await call('/payments', { body: { planId: 'monthly' } })).status, 401)
 
   const registered = await call('/auth/register', { body: account })
   assert.equal(registered.status, 201)
@@ -75,9 +77,13 @@ test('register, paywall, subscribe, expiry, logout', async () => {
   assert.equal((await call(edition, { cookie })).status, 403)
 
   assert.equal((await call(path, { cookie })).data.article.locked, true)
-  assert.equal((await call('/subscription', { cookie, body: { planId: 'free' } })).status, 400)
-  assert.equal((await call('/subscription', { cookie, body: { planId: 'monthly' } })).status, 201)
-  assert.equal((await call('/subscription', { cookie, body: { planId: 'yearly' } })).status, 409)
+  assert.equal((await call('/subscription', { cookie, body: { planId: 'monthly' } })).status, 404)
+  assert.equal((await call('/payments', { cookie, body: { planId: 'free' } })).status, 400)
+  const { payment } = (await call('/payments', { cookie, body: { planId: 'monthly' } })).data
+  assert.equal((await call(edition, { cookie })).status, 403, 'an unpaid order grants nothing')
+  const paid = await call(`/payments/${payment.id}/mock`, { cookie, body: { success: true } })
+  assert.equal(paid.data.payment.status, 'paid')
+  assert.equal((await call('/payments', { cookie, body: { planId: 'yearly' } })).status, 409)
 
   const unlocked = (await call(path, { cookie })).data.article
   assert.equal(unlocked.locked, false)
@@ -134,6 +140,60 @@ test('rejects bad credentials, duplicates and malformed input', async () => {
   assert.equal((await call('/articles/abc')).status, 404)
 })
 
+test('payment webhook: signature, amount, failure and repeated events', async () => {
+  const { cookie, data } = await call('/auth/register', { body: { ...account, email: 'payer@example.com' } })
+  const other = (await call('/auth/register', { body: { ...account, email: 'other@example.com' } })).cookie
+  const order = async () => (await call('/payments', { cookie, body: { planId: 'monthly' } })).data.payment
+  const status = async (id) => (await call(`/payments/${id}`, { cookie })).data.payment.status
+  const subscription = async () => (await call('/auth/me', { cookie })).data.user.subscription
+  const event = (id, changes) =>
+    ({ type: 'payment.succeeded', data: { paymentId: id, amount: 99, currency: 'THB', ...changes } })
+  const deliver = async (body, signature) => {
+    const text = JSON.stringify(body)
+    const res = await fetch(`${base}/payments/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Payment-Signature': signature ?? signWebhook(text, process.env.PAYMENT_WEBHOOK_SECRET),
+      },
+      body: text,
+    })
+    return res.status
+  }
+
+  const first = await order()
+  const paid = event(first.id)
+  const old = Math.floor(Date.now() / 1000) - 600
+  assert.equal((await call('/payments/webhook', { cookie, body: paid })).status, 400)
+  assert.equal(await deliver(paid, signWebhook(JSON.stringify(paid), 'wrong')), 400)
+  assert.equal(await deliver(paid, signWebhook(JSON.stringify(paid), process.env.PAYMENT_WEBHOOK_SECRET, old)), 400)
+  assert.equal(await deliver(event(first.id, { amount: 1 })), 422)
+  assert.equal(await deliver(event('missing')), 422)
+  assert.equal(await deliver({ type: 'customer.created' }), 200)
+  assert.equal(await status(first.id), 'pending')
+  assert.equal(await subscription(), null)
+
+  assert.equal((await call(`/payments/${first.id}`, { cookie: other })).status, 404)
+  assert.equal((await call(`/payments/${first.id}/mock`, { cookie: other, body: { success: true } })).status, 404)
+
+  const declined = await order()
+  const failed = await call(`/payments/${declined.id}/mock`, { cookie, body: { success: false } })
+  assert.equal(failed.data.payment.status, 'failed')
+  assert.equal(await subscription(), null)
+
+  const second = await order()
+  assert.equal(await deliver(paid), 200)
+  const { expiresAt } = await subscription()
+  assert.equal(await deliver(paid), 200)
+  assert.equal(await deliver({ ...paid, type: 'payment.failed' }), 200)
+  assert.equal(await status(first.id), 'paid')
+  assert.equal((await subscription()).expiresAt, expiresAt, 'repeated events add no time')
+
+  assert.equal(await deliver(event(second.id)), 200)
+  assert.equal((await subscription()).expiresAt, expiresAt + 30 * 24 * 60 * 60 * 1000, 'a second purchase extends')
+  assert.equal(db.prepare('SELECT count(*) AS n FROM subscriptions WHERE user_id = ?').get(data.user.id).n, 2)
+})
+
 test('password reset: one-time link, expiry, signs out everywhere', async (t) => {
   const email = 'forgetful@example.com'
   const { cookie } = await call('/auth/register', { body: { ...account, email } })
@@ -162,10 +222,14 @@ test('password reset: one-time link, expiry, signs out everywhere', async (t) =>
   assert.equal((await reset(token(), 'late-password')).status, 400)
 })
 
-test('without demo mode reset links are not logged', async (t) => {
+test('without demo mode nothing is sold, logged or mocked', async (t) => {
+  const { cookie } = await call('/auth/login', { body: account })
+  const { payment } = (await call('/payments', { cookie, body: { planId: 'monthly' } })).data
   t.mock.method(console, 'error', () => {})
   process.env.DEMO_MODE = ''
   try {
+    assert.equal((await call('/payments', { cookie, body: { planId: 'monthly' } })).status, 503)
+    assert.equal((await call(`/payments/${payment.id}/mock`, { cookie, body: { success: true } })).status, 404)
     assert.equal((await call('/auth/forgot-password', { body: { email: 'reader@example.com' } })).status, 503)
   } finally {
     process.env.DEMO_MODE = '1'

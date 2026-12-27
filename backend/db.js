@@ -34,6 +34,18 @@ db.exec(`
     expires_at INTEGER NOT NULL
   ) STRICT;
 
+  -- amount is in baht
+  CREATE TABLE IF NOT EXISTS payments (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    plan_id TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    days INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'failed')),
+    created_at INTEGER NOT NULL,
+    paid_at INTEGER
+  ) STRICT;
+
   CREATE TABLE IF NOT EXISTS subscriptions (
     id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
