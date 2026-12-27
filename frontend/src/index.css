@@ -43,6 +43,7 @@ a { color: var(--green); }
 .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .error { color: var(--red); }
 .loading { padding-block: 64px; text-align: center; color: var(--muted); }
+.loading .button { margin-top: 16px; }
 
 /* Header */
 .masthead { display: flex; align-items: center; gap: 24px; min-height: 76px; }
@@ -120,6 +121,16 @@ main:has(.epaper) { display: flex; max-width: none; padding-block: 12px 0; paddi
 .epaper-bar input { margin-left: 8px; padding: 6px 10px; border: 1px solid #7d8a82; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
 .epaper iframe { flex: 1; display: block; width: 100%; min-height: max(480px, calc(100svh - 190px)); border: 0; background: var(--tint); }
 .epaper .paywall { width: calc(100% - 40px); max-width: 720px; margin: 40px auto; }
+
+/* Editions */
+.editions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 24px; border-bottom: 3px solid var(--green); }
+.editions-bar h1 { margin-right: auto; font-size: 2.1rem; }
+.editions-bar input { margin-left: 8px; padding: 6px 10px; border: 1px solid #7d8a82; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+.editions { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 24px; margin: 0; padding: 0; list-style: none; }
+.editions a { display: block; color: inherit; font-weight: 700; text-align: center; text-decoration: none; }
+.editions a:hover { color: var(--green); }
+.editions img { margin-bottom: 8px; aspect-ratio: 3 / 4; object-position: top; border: 1px solid var(--line); background: var(--tint); }
+.editions small { display: block; color: var(--muted); font-weight: 400; }
 
 /* Account and membership */
 .auth { max-width: 420px; margin: 24px auto; }

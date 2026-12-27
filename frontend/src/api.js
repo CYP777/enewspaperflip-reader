@@ -29,6 +29,11 @@ export const post = (path, body = {}) =>
 // Results are tagged with their path, so a page never shows the previous page's data.
 export function useApi(path) {
   const [result, setResult] = useState({})
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => {
+    setResult({})
+    setAttempt((n) => n + 1)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -37,7 +42,7 @@ export function useApi(path) {
       (error) => !controller.signal.aborted && setResult({ path, error }),
     )
     return () => controller.abort()
-  }, [path])
+  }, [path, attempt])
 
-  return result.path === path ? result : {}
+  return result.path === path ? { ...result, retry } : { retry }
 }

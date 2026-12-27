@@ -2,7 +2,7 @@ import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { endSession, getUser, hashPassword, loadUser, startSession, verifyPassword } from './auth.js'
 import { db } from './db.js'
-import { flipbookConfig, isFlipbookSlug, signFlipbookToken } from './flipbook.js'
+import { flipbookConfig, isFlipbookSlug, listEditions, signFlipbookToken } from './flipbook.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const plans = [
@@ -15,6 +15,9 @@ const summaryColumns = `id, category, title, summary, image, image_alt AS imageA
 const toArticle = (row) => ({ ...row, premium: row.premium === 1 })
 
 export const app = express()
+
+// Number of proxies in front of this server, so login limits count each visitor's own IP.
+app.set('trust proxy', Number(process.env.TRUST_PROXY) || 0)
 
 app.use('/api', (req, res, next) => {
   // Responses depend on who is signed in, so shared caches must not keep them.
@@ -137,19 +140,50 @@ app.get('/api/articles/:id', (req, res) => {
 
 // --- E-newspaper (Flipbook iframe) ---
 
-app.get('/api/flipbook/:slug', (req, res) => {
-  const { slug } = req.params
-  if (!isFlipbookSlug(slug)) return res.status(404).json({ error: 'ไม่พบฉบับนี้' })
+function requireFlipbook(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' })
   if (!req.user.subscription) return res.status(403).json({ error: 'เฉพาะสมาชิกเท่านั้น' })
 
-  const config = flipbookConfig()
-  if (!config) {
+  req.flipbook = flipbookConfig()
+  if (!req.flipbook) {
     console.error('Set FLIPBOOK_ORIGIN and EMBED_TOKEN_SECRET (32+ characters) in backend/.env')
     return res.status(503).json({ error: 'ยังเปิดอ่านฉบับพิมพ์ไม่ได้ในขณะนี้' })
   }
   res.set('Cache-Control', 'no-store')
-  res.json({ origin: config.origin, token: signFlipbookToken(req.user, slug, config.secret) })
+  next()
+}
+
+async function sendEditions(req, res, month, toBody) {
+  let editions
+  try {
+    editions = await listEditions(req.flipbook, month)
+  } catch (error) {
+    console.error(error)
+    return res.status(502).json({ error: 'โหลดรายการฉบับไม่สำเร็จ' })
+  }
+  res.json(toBody(editions))
+}
+
+app.get('/api/editions', requireFlipbook, (req, res) => {
+  const { month } = req.query
+  if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return res.status(400).json({ error: 'เดือนไม่ถูกต้อง' })
+  }
+  return sendEditions(req, res, month, (editions) => ({ editions }))
+})
+
+// The newest daily newspaper, or the newest document when there is none.
+app.get('/api/editions/latest', requireFlipbook, (req, res) =>
+  sendEditions(req, res, null, (editions) => ({
+    slug: (editions.find((e) => e.slug === e.date) ?? editions[0])?.slug ?? null,
+  })))
+
+app.get('/api/flipbook/:slug', (req, res, next) => {
+  if (!isFlipbookSlug(req.params.slug)) return res.status(404).json({ error: 'ไม่พบฉบับนี้' })
+  next()
+}, requireFlipbook, (req, res) => {
+  const { origin, secret } = req.flipbook
+  res.json({ origin, token: signFlipbookToken(req.user, req.params.slug, secret) })
 })
 
 app.use('/api', (req, res) => {

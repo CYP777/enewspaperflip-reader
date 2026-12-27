@@ -6,7 +6,7 @@ import NotFound from './NotFound.jsx'
 
 export default function Category() {
   const { slug } = useParams()
-  const { data, error } = useApi(`/articles?category=${encodeURIComponent(slug)}`)
+  const { data, error, retry } = useApi(`/articles?category=${encodeURIComponent(slug)}`)
   if (!Object.hasOwn(categories, slug)) return <NotFound />
 
   return (
@@ -18,7 +18,7 @@ export default function Category() {
           {data.articles.map((a) => <Story key={a.id} article={a} level="h2" />)}
           {data.articles.length === 0 && <p>ยังไม่มีข่าวในหมวดนี้</p>}
         </div>
-      ) : <Status error={error} />}
+      ) : <Status error={error} onRetry={retry} />}
     </>
   )
 }

@@ -7,10 +7,10 @@ import NotFound from './NotFound.jsx'
 
 export default function Article() {
   const { id } = useParams()
-  const { data, error } = useApi(`/articles/${encodeURIComponent(id)}`)
+  const { data, error, retry } = useApi(`/articles/${encodeURIComponent(id)}`)
   const list = useApi('/articles').data?.articles
   if (error?.status === 404) return <NotFound />
-  if (!data) return <Status error={error} />
+  if (!data) return <Status error={error} onRetry={retry} />
 
   const { article } = data
   const related = list?.filter((a) => a.category === article.category && a.id !== article.id)

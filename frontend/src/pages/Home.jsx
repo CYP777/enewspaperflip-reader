@@ -4,8 +4,8 @@ import { categories, SITE } from '../news.js'
 import { MostRead, Status, Story } from '../Story.jsx'
 
 export default function Home() {
-  const { data, error } = useApi('/articles')
-  if (!data) return <Status error={error} />
+  const { data, error, retry } = useApi('/articles')
+  if (!data) return <Status error={error} onRetry={retry} />
 
   const [lead, ...rest] = data.articles
   if (!lead) return <p className="loading">ยังไม่มีข่าว</p>

@@ -8,11 +8,11 @@ export default function Subscribe() {
   const { user, setUser } = useOutletContext()
   const location = useLocation()
   const navigate = useNavigate()
-  const { data, error: loadError } = useApi('/plans')
+  const { data, error: loadError, retry } = useApi('/plans')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (!data || user === undefined) return <Status error={loadError} />
+  if (!data || user === undefined) return <Status error={loadError} onRetry={retry} />
 
   const title = <title>{`สมาชิก | ${SITE}`}</title>
   const from = location.state?.from?.pathname ?? '/'

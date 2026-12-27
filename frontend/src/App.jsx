@@ -3,9 +3,10 @@ import Layout from './Layout.jsx'
 import Article from './pages/Article.jsx'
 import AuthForm from './pages/AuthForm.jsx'
 import Category from './pages/Category.jsx'
+import Editions from './pages/Editions.jsx'
 import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
-import Read, { ReadToday } from './pages/Read.jsx'
+import Read, { ReadLatest } from './pages/Read.jsx'
 import Subscribe from './pages/Subscribe.jsx'
 
 const router = createBrowserRouter([
@@ -15,8 +16,9 @@ const router = createBrowserRouter([
       { path: '/', element: <Home /> },
       { path: '/category/:slug', element: <Category /> },
       { path: '/news/:id', element: <Article /> },
-      { path: '/read', element: <ReadToday /> },
+      { path: '/read', element: <ReadLatest /> },
       { path: '/read/:slug', element: <Read /> },
+      { path: '/editions', element: <Editions /> },
       { path: '/login', element: <AuthForm key="login" mode="login" /> },
       { path: '/register', element: <AuthForm key="register" mode="register" /> },
       { path: '/subscribe', element: <Subscribe /> },

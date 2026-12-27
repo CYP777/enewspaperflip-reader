@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
+import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
 import { app } from './app.js'
 import { db } from './db.js'
@@ -7,13 +8,31 @@ import { db } from './db.js'
 process.env.FLIPBOOK_ORIGIN = 'http://flipbook.test'
 process.env.EMBED_TOKEN_SECRET = 'test-secret-'.repeat(4)
 
+// Stands in for the cypenewsflip API.
+let catalog, catalogRequest, catalogStatus = 200
+const editions = [
+  { slug: 'magazine-0001', issueDate: '2026-12-20', issueTitle: 'Magazine', coverThumbUrl: 'http://img/2' },
+  { slug: '2026-12-17', issueDate: '2026-12-17', issueTitle: null, coverThumbUrl: 'http://img/1' },
+  { slug: '6b2ce13c67e24945b0ce9497', issueDate: '2026-12-01', issueTitle: 'No code', coverThumbUrl: 'http://img/0' },
+]
+
 let server, base
 before(async () => {
+  catalog = createServer((req, res) => {
+    catalogRequest = req
+    res.writeHead(catalogStatus, { 'Content-Type': 'application/json' }).end(JSON.stringify(editions))
+  }).listen(0)
+  await new Promise((resolve) => catalog.once('listening', resolve))
+  process.env.FLIPBOOK_API_ORIGIN = `http://localhost:${catalog.address().port}`
+
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   base = `http://localhost:${server.address().port}/api`
 })
-after(() => server.close())
+after(() => {
+  server.close()
+  catalog.close()
+})
 
 async function call(path, { body, cookie } = {}) {
   const res = await fetch(base + path, {
@@ -72,8 +91,21 @@ test('register, paywall, subscribe, expiry, logout', async () => {
   assert.equal(claims.sub, String(registered.data.user.id))
   assert.ok(claims.exp > Date.now() / 1000 && claims.exp <= Date.now() / 1000 + 900)
 
+  const listed = (await call('/editions?month=2026-12', { cookie })).data.editions
+  assert.deepEqual(listed.map((e) => e.slug), ['magazine-0001', '2026-12-17'])
+  assert.equal(catalogRequest.url, '/api/issues/catalog?month=2026-12')
+  const catalogClaims = JSON.parse(Buffer.from(catalogRequest.headers.authorization.split('.')[1], 'base64url'))
+  assert.equal(catalogClaims.scope, 'catalog')
+  assert.equal((await call('/editions/latest', { cookie })).data.slug, '2026-12-17')
+  assert.equal((await call('/editions?month=2026-13', { cookie })).status, 400)
+  assert.equal((await call('/editions/latest')).status, 401)
+  catalogStatus = 500
+  assert.equal((await call('/editions/latest', { cookie })).status, 502)
+  catalogStatus = 200
+
   db.prepare('UPDATE subscriptions SET expires_at = ?').run(Date.now() - 1)
   assert.equal((await call(edition, { cookie })).status, 403)
+  assert.equal((await call('/editions/latest', { cookie })).status, 403)
   assert.equal((await call(path, { cookie })).data.article.locked, true)
 
   assert.equal((await call('/auth/logout', { cookie, body: {} })).status, 204)

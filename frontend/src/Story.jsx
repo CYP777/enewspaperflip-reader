@@ -40,8 +40,12 @@ export function MostRead({ articles }) {
   )
 }
 
-export function Status({ error }) {
-  return error
-    ? <p className="error" role="alert">{error.message}</p>
-    : <p className="loading" role="status">กำลังโหลด…</p>
+export function Status({ error, onRetry }) {
+  if (!error) return <p className="loading" role="status">กำลังโหลด…</p>
+  return (
+    <div className="loading" role="alert">
+      <p>{error.message}</p>
+      <button type="button" className="button" onClick={onRetry}>ลองใหม่</button>
+    </div>
+  )
 }

@@ -1,20 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { get, useApi } from '../api.js'
 import { formatDate, SITE, todaySlug } from '../news.js'
 import Paywall from '../Paywall.jsx'
 import { Status } from '../Story.jsx'
 import NotFound from './NotFound.jsx'
 
-export function ReadToday() {
-  return <Navigate to={`/read/${todaySlug()}`} replace />
+export function EditionError({ error, onRetry }) {
+  return error?.status === 401 || error?.status === 403
+    ? <Paywall>เปิดอ่านหนังสือพิมพ์ฉบับเต็มได้ทุกวัน</Paywall>
+    : <Status error={error} onRetry={onRetry} />
+}
+
+// Today's paper may not be out yet, so open the newest one that is.
+export function ReadLatest() {
+  const { data, error, retry } = useApi('/editions/latest')
+  if (data?.slug) return <Navigate to={`/read/${data.slug}`} replace />
+  if (data) return <p className="loading">ยังไม่มีฉบับที่เผยแพร่</p>
+  return <EditionError error={error} onRetry={retry} />
 }
 
 export default function Read() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const path = `/flipbook/${encodeURIComponent(slug)}`
-  const { data, error } = useApi(path)
+  const { data, error, retry } = useApi(path)
 
   const isDate = /^\d{4}-\d{2}-\d{2}$/.test(slug)
   const date = isDate ? new Date(`${slug}T00:00:00+07:00`) : null
@@ -26,6 +36,7 @@ export default function Read() {
       <title>{`${title} | ${SITE}`}</title>
       <div className="epaper-bar wrap">
         <h1>{title}</h1>
+        <Link to="/editions">ฉบับทั้งหมด</Link>
         <label>
           เลือกวันที่
           <input
@@ -37,9 +48,7 @@ export default function Read() {
         </label>
       </div>
       {data && <Flipbook key={slug} slug={slug} title={title} path={path} grant={data} />}
-      {!data && (error?.status === 401 || error?.status === 403
-        ? <Paywall>เปิดอ่านหนังสือพิมพ์ฉบับเต็มได้ทุกวัน</Paywall>
-        : <Status error={error} />)}
+      {!data && <EditionError error={error} onRetry={retry} />}
     </section>
   )
 }
@@ -74,7 +83,7 @@ function Flipbook({ slug, title, path, grant }) {
 
   // Signed out or membership ended while reading.
   if (error?.status === 401 || error?.status === 403) {
-    return <Paywall>เปิดอ่านหนังสือพิมพ์ฉบับเต็มได้ทุกวัน</Paywall>
+    return <EditionError error={error} />
   }
   return (
     <>
