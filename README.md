@@ -29,6 +29,9 @@ The Vite dev server forwards `/api` requests to the backend.
 - Set `NODE_ENV=production` behind HTTPS so the session cookie is marked `Secure`.
 - **Subscriptions are a demo:** `POST /api/subscription` grants access without payment.
   Connect a payment provider before launch.
+- **Password reset:** `npm run dev` sets `DEMO_MODE=1`, which prints the link (valid once, for
+  30 minutes) in the backend log instead of emailing it. `npm start` does not, and answers 503 until
+  the `console.log` in `POST /api/auth/forgot-password` is replaced with an email.
 
 ## Reading page (`/read/<slug>`)
 

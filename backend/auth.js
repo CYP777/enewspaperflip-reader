@@ -5,6 +5,8 @@ import { db } from './db.js'
 const scryptAsync = promisify(scrypt)
 const COOKIE = 'session'
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000
+const RESET_MS = 30 * 60 * 1000
+const RESET_REPEAT_MS = 60 * 1000
 const cookieOptions = {
   httpOnly: true,
   sameSite: 'lax',
@@ -44,6 +46,39 @@ export function endSession(req, res) {
   const token = readToken(req)
   if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token))
   res.clearCookie(COOKIE, cookieOptions)
+}
+
+// Returns a one-time token, or null when the email is unknown or was sent one a moment ago.
+export function createPasswordReset(email) {
+  const now = Date.now()
+  const user = db.prepare('SELECT id FROM users WHERE email = ?').get(email)
+  if (!user) return null
+  const token = randomBytes(32).toString('base64url')
+  const { changes } = db.prepare(`
+    INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)
+    ON CONFLICT (user_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at
+    WHERE expires_at < ?`).run(hashToken(token), user.id, now + RESET_MS, now + RESET_MS - RESET_REPEAT_MS)
+  return changes === 1 ? token : null
+}
+
+// Uses up the token and signs the account out everywhere. False when the token is not valid.
+export async function resetPassword(token, password) {
+  const passwordHash = await hashPassword(password)
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const reset = db.prepare('DELETE FROM password_resets WHERE token_hash = ? RETURNING user_id, expires_at')
+      .get(hashToken(token))
+    const valid = reset !== undefined && reset.expires_at > Date.now()
+    if (valid) {
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, reset.user_id)
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(reset.user_id)
+    }
+    db.exec('COMMIT')
+    return valid
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
 
 export function getUser(id) {

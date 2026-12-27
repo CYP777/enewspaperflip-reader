@@ -5,6 +5,7 @@ import { after, before, test } from 'node:test'
 import { app } from './app.js'
 import { db } from './db.js'
 
+process.env.DEMO_MODE = '1'
 process.env.FLIPBOOK_ORIGIN = 'http://flipbook.test'
 process.env.EMBED_TOKEN_SECRET = 'test-secret-'.repeat(4)
 
@@ -131,4 +132,42 @@ test('rejects bad credentials, duplicates and malformed input', async () => {
   assert.equal((await call('/auth/login', { body: account })).status, 200)
   assert.equal((await call('/articles/999999')).status, 404)
   assert.equal((await call('/articles/abc')).status, 404)
+})
+
+test('password reset: one-time link, expiry, signs out everywhere', async (t) => {
+  const email = 'forgetful@example.com'
+  const { cookie } = await call('/auth/register', { body: { ...account, email } })
+  const log = t.mock.method(console, 'log', () => {})
+  const request = (address) => call('/auth/forgot-password', { body: { email: address } })
+  const token = () => log.mock.calls.at(-1).arguments[0].split('#')[1]
+  const reset = (value, password) => call('/auth/reset-password', { body: { token: value, password } })
+
+  assert.equal((await request('nobody@example.com')).status, 204)
+  assert.equal(log.mock.callCount(), 0)
+  assert.equal((await request(email)).status, 204)
+  assert.equal((await request(email)).status, 204)
+  assert.equal(log.mock.callCount(), 1, 'no second link within a minute')
+  const link = token()
+
+  assert.equal((await reset(link, 'short')).status, 400)
+  assert.equal((await reset('wrong', 'new-password')).status, 400)
+  assert.equal((await reset(link, 'new-password')).status, 204)
+  assert.equal((await reset(link, 'other-password')).status, 400)
+  assert.equal((await call('/auth/me', { cookie })).data.user, null)
+  assert.equal((await call('/auth/login', { body: { email, password: account.password } })).status, 401)
+  assert.equal((await call('/auth/login', { body: { email, password: 'new-password' } })).status, 200)
+
+  await request(email)
+  db.prepare('UPDATE password_resets SET expires_at = ?').run(Date.now() - 1)
+  assert.equal((await reset(token(), 'late-password')).status, 400)
+})
+
+test('without demo mode reset links are not logged', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  process.env.DEMO_MODE = ''
+  try {
+    assert.equal((await call('/auth/forgot-password', { body: { email: 'reader@example.com' } })).status, 503)
+  } finally {
+    process.env.DEMO_MODE = '1'
+  }
 })

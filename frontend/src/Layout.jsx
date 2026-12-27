@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } fr
 import { get, post } from './api.js'
 import { categories, formatToday, SITE } from './news.js'
 
+const accountPages = ['/login', '/register', '/forgot-password', '/reset-password']
+
 export default function Layout() {
   // undefined = still checking the session, null = signed out
   const [user, setUser] = useState()
@@ -19,7 +21,7 @@ export default function Layout() {
   }, [])
 
   // Signing in from a page returns there; moving between login and register keeps the target.
-  const from = ['/login', '/register'].includes(location.pathname) ? location.state?.from : location
+  const from = accountPages.includes(location.pathname) ? location.state?.from : location
 
   async function logout() {
     setError('')
