@@ -34,7 +34,7 @@ The Vite dev server forwards `/api` requests to the backend.
 
 Embeds the Flipbook from the `cypenewsflip` project, following its `docs/embed.md`. `<slug>` is a
 date (`2026-12-17`) or a document code (`magazine-0001`). Only subscribers receive a token.
-`/read` opens the newest daily edition and `/editions` lists every edition by month; both need a
+`/read` is where readers choose an edition and `/editions` lists every edition by month; both need a
 `cypenewsflip` backend that has `GET /api/issues/catalog`.
 
 1. Here: copy `backend/.env.example` to `backend/.env` and fill in `EMBED_TOKEN_SECRET`

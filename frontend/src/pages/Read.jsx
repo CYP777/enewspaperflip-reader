@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { get, useApi } from '../api.js'
-import { formatDate, SITE, todaySlug } from '../news.js'
+import { formatDate, formatShortDate, SITE } from '../news.js'
 import Paywall from '../Paywall.jsx'
 import { Status } from '../Story.jsx'
 import NotFound from './NotFound.jsx'
@@ -12,43 +12,39 @@ export function EditionError({ error, onRetry }) {
     : <Status error={error} onRetry={onRetry} />
 }
 
-// Today's paper may not be out yet, so open the newest one that is.
-export function ReadLatest() {
-  const { data, error, retry } = useApi('/editions/latest')
-  if (data?.slug) return <Navigate to={`/read/${data.slug}`} replace />
-  if (data) return <p className="loading">ยังไม่มีฉบับที่เผยแพร่</p>
-  return <EditionError error={error} onRetry={retry} />
-}
-
 export default function Read() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const path = `/flipbook/${encodeURIComponent(slug)}`
   const { data, error, retry } = useApi(path)
 
-  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(slug)
-  const date = isDate ? new Date(`${slug}T00:00:00+07:00`) : null
+  const editions = useApi('/editions/latest').data?.editions ?? []
+
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(slug) ? new Date(slug) : null
   if (error?.status === 404 || (date && Number.isNaN(date.getTime()))) return <NotFound />
   const title = date ? `ฉบับวันที่ ${formatDate(date)}` : slug
+  const heading = <title>{`${title} | ${SITE}`}</title>
+  if (error) return <>{heading}<EditionError error={error} onRetry={retry} /></>
 
   return (
     <section className="epaper">
-      <title>{`${title} | ${SITE}`}</title>
-      <div className="epaper-bar wrap">
-        <h1>{title}</h1>
-        <Link to="/editions">ฉบับทั้งหมด</Link>
-        <label>
-          เลือกวันที่
-          <input
-            type="date"
-            value={isDate ? slug : ''}
-            max={todaySlug()}
-            onChange={(e) => e.target.value && navigate(`/read/${e.target.value}`)}
-          />
-        </label>
+      {heading}
+      <h1 className="sr-only">{title}</h1>
+      <div className="epaper-bar">
+        <Link to="/read" aria-label="กลับไปหน้าเลือกฉบับ">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg>
+        </Link>
+        <select aria-label="เลือกฉบับ" value={slug} onChange={(e) => navigate(`/read/${e.target.value}`)}>
+          {/* The open edition may be missing from the list, e.g. a magazine or while loading. */}
+          {!editions.some((e) => e.slug === slug) && (
+            <option value={slug}>{date ? formatShortDate(date) : slug}</option>
+          )}
+          {editions.map((e) => (
+            <option key={e.slug} value={e.slug}>{e.title ?? formatShortDate(new Date(e.date))}</option>
+          ))}
+        </select>
       </div>
       {data && <Flipbook key={slug} slug={slug} title={title} path={path} grant={data} />}
-      {!data && <EditionError error={error} onRetry={retry} />}
     </section>
   )
 }
@@ -87,10 +83,10 @@ function Flipbook({ slug, title, path, grant }) {
   }
   return (
     <>
-      {error && <p className="error wrap" role="alert">{error.message}</p>}
+      {error && <p className="error" role="alert">{error.message}</p>}
       <iframe
         ref={frame}
-        src={`${grant.origin}/embed/${slug}`}
+        src={`${grant.origin}/embed/${slug}?bg=transparent`}
         title={title}
         allow="clipboard-write; web-share"
         allowFullScreen
