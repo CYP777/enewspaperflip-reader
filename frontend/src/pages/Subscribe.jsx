@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { useLocation, useNavigate, useOutletContext } from 'react-router'
 import { post, useApi } from '../api.js'
-import { formatDate, SITE } from '../news.js'
+import { SITE } from '../news.js'
 import { Status } from '../Story.jsx'
 
 export default function Subscribe() {
@@ -12,43 +12,28 @@ export default function Subscribe() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (!data || user === undefined) return <Status error={loadError} onRetry={retry} />
-
-  const title = <title>{`สมาชิก | ${SITE}`}</title>
-  const from = location.state?.from?.pathname ?? '/'
-
-  if (user?.subscription) {
-    const plan = data.plans.find((p) => p.id === user.subscription.planId)
-    return (
-      <section className="member" role="status">
-        {title}
-        <h1>คุณเป็นสมาชิก{plan?.name}แล้ว</h1>
-        <p>อ่านข่าวเฉพาะสมาชิกได้ทุกเรื่องถึงวันที่ {formatDate(user.subscription.expiresAt)}</p>
-        <p>ไม่มีการต่ออายุอัตโนมัติ</p>
-        <Link className="button" to={from}>{from === '/' ? 'ไปหน้าแรก' : 'กลับไปอ่านต่อ'}</Link>
-      </section>
-    )
-  }
+  if (!data) return <Status error={loadError} onRetry={retry} />
 
   async function subscribe(planId) {
     if (!user) return navigate('/login', { state: { from: location } })
     setBusy(true)
     setError('')
     try {
-      setUser((await post('/subscription', { planId })).user)
+      const { payment } = await post('/payments', { planId })
+      navigate(`/pay/${payment.id}`, { state: location.state })
     } catch (e) {
       if (e.status === 401) setUser(null)
       setError(e.message)
+      setBusy(false)
     }
-    setBusy(false)
   }
 
   return (
     <section className="subscribe">
-      {title}
-      <h1>อ่านข่าวเฉพาะสมาชิกได้ทุกเรื่อง</h1>
+      <title>{`สมัครสมาชิก | ${SITE}`}</title>
+      <h1>สมัครสมาชิกเพื่ออ่านหนังสือพิมพ์</h1>
+      <p>อ่านฉบับเต็มได้ทุกวัน พร้อมข่าวเฉพาะสมาชิกทุกเรื่อง</p>
       <p>เลือกระยะเวลาที่ต้องการ ครบกำหนดแล้วสิ้นสุดเอง ไม่มีการต่ออายุอัตโนมัติ</p>
-      <p className="notice">โหมดทดลอง: กดสมัครแล้วใช้งานได้ทันที ยังไม่มีการเก็บเงินจริง</p>
       <div className="plans">
         {data.plans.map((plan) => (
           <section key={plan.id}>

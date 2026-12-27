@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { useApi } from '../api.js'
+import { Link, useLocation, useOutletContext } from 'react-router'
+import { get, useApi } from '../api.js'
 import Cover from '../Cover.jsx'
-import { formatShortDate, SITE } from '../news.js'
-import { EditionError } from './Read.jsx'
+import { formatDate, formatShortDate, SITE } from '../news.js'
+import { Status } from '../Story.jsx'
 
 const COVER_URL_MS = 4 * 60 * 1000 // Signed cover links stop working after 5 minutes.
 const label = (e) => e.title ?? formatShortDate(new Date(e.date))
 
 export default function PickEdition() {
+  const { user, setUser } = useOutletContext()
+  const from = useLocation().state?.from // the page whose paywall led here
   const { data, error, retry } = useApi('/editions/latest')
   const [slug, setSlug] = useState(null)
   const loadedAt = useRef(0)
@@ -17,8 +19,14 @@ export default function PickEdition() {
     if (data) loadedAt.current = Date.now()
   }, [data])
 
+  // Signed out or expired since the page loaded: refreshing the user brings back the plans.
+  const denied = error?.status === 401 || error?.status === 403
+  useEffect(() => {
+    if (denied) get('/auth/me').then((me) => setUser(me.user), () => setUser(null))
+  }, [denied, setUser])
+
   const title = <title>{`เลือกฉบับหนังสือพิมพ์ | ${SITE}`}</title>
-  if (!data) return <>{title}<EditionError error={error} onRetry={retry} /></>
+  if (!data) return <>{title}<Status error={denied ? null : error} onRetry={retry} /></>
 
   const { editions } = data
   const current = editions.find((e) => e.slug === slug) ?? editions[0]
@@ -68,6 +76,10 @@ export default function PickEdition() {
         ) : <p>ยังไม่มีฉบับอื่น</p>}
         <Link className="picker-all" to="/editions">ดูฉบับทั้งหมด</Link>
       </section>
+      <p className="picker-member">
+        เป็นสมาชิกถึงวันที่ {formatDate(user.subscription.expiresAt)} ไม่มีการต่ออายุอัตโนมัติ
+        {from && from.pathname !== '/newspaper' && <> · <Link to={from.pathname}>กลับไปอ่านต่อ</Link></>}
+      </p>
     </div>
   )
 }

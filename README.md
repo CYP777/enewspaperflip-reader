@@ -27,15 +27,26 @@ The Vite dev server forwards `/api` requests to the backend.
 - Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies. Otherwise all visitors share
   one login limit.
 - Set `NODE_ENV=production` behind HTTPS so the session cookie is marked `Secure`.
-- **Subscriptions are a demo:** `POST /api/subscription` grants access without payment.
-  Connect a payment provider before launch.
+
+## Payments and password reset
+
+`npm run dev` sets `DEMO_MODE=1`, which turns on two stand-ins. `npm start` does not, so on a real
+server both features answer 503 until a real service is connected.
+
+- **Payment:** `/newspaper` creates a pending payment, and `/pay/<id>` is a mock provider page with
+  "succeed" and "fail" buttons. The result arrives at `POST /api/payments/webhook`, the only place that
+  grants a subscription. The webhook needs the header `Payment-Signature: t=<unix seconds>,v1=<hex>`,
+  an HMAC-SHA256 of `<t>.<raw body>` with `PAYMENT_WEBHOOK_SECRET`. To connect a real provider,
+  adapt `backend/payments.js` to its checkout and signature format.
+- **Password reset:** the link (valid once, for 30 minutes) is printed in the backend log instead of
+  being emailed. To send email, replace the `console.log` in `POST /api/auth/forgot-password`.
 
 ## Reading page (`/read/<slug>`)
 
 Embeds the Flipbook from the `cypenewsflip` project, following its `docs/embed.md`. `<slug>` is a
 date (`2026-12-17`) or a document code (`magazine-0001`). Only subscribers receive a token.
-`/read` is where readers choose an edition and `/editions` lists every edition by month; both need a
-`cypenewsflip` backend that has `GET /api/issues/catalog`.
+`/newspaper` shows the plans or, once subscribed, the editions to choose from. `/editions` lists every
+edition by month. Both need a `cypenewsflip` backend that has `GET /api/issues/catalog`.
 
 1. Here: copy `backend/.env.example` to `backend/.env` and fill in `EMBED_TOKEN_SECRET`
    with the same value as the `cypenewsflip` backend.

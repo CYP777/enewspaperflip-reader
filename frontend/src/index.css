@@ -165,6 +165,7 @@ main:has(.picker) { max-width: none; padding: 28px 20px 56px; background: linear
 .picker-recent li a:hover { box-shadow: 0 0 0 4px var(--gold); }
 .picker-recent li .cover { margin-bottom: 8px; }
 .picker-all { color: #fff; }
+.picker-member { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; text-align: center; }
 
 /* Editions */
 .editions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 24px; border-bottom: 3px solid var(--green); }
@@ -182,9 +183,10 @@ main:has(.picker) { max-width: none; padding: 28px 20px 56px; background: linear
 .auth form { display: grid; gap: 18px; margin-block: 20px 24px; }
 .auth label { display: grid; gap: 4px; font-weight: 700; }
 .auth input { width: 100%; padding: 10px 12px; border: 1px solid #7d8a82; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+.pay-actions { display: grid; justify-items: center; gap: 16px; margin-block: 20px 24px; }
+.pay-actions .button { width: 100%; }
 .auth small { color: var(--muted); font-weight: 400; }
-.subscribe, .member { max-width: 760px; margin: 24px auto; text-align: center; }
-.member .button { margin-top: 20px; }
+.subscribe { max-width: 760px; margin: 24px auto; text-align: center; }
 .notice { margin-top: 16px; padding: 10px 16px; background: #fff6c2; }
 .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-block: 24px; }
 .plans > section { padding: 28px 24px; border: 1px solid var(--line); border-top: 4px solid var(--green); }

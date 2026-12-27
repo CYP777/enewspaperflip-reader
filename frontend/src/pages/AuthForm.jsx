@@ -31,6 +31,7 @@ export default function AuthForm({ mode }) {
     <section className="auth">
       <title>{`${title} | ${SITE}`}</title>
       <h1>{title}</h1>
+      {state?.passwordReset && <p className="notice" role="status">ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย</p>}
       <form onSubmit={submit}>
         {registering && (
           <label>
@@ -58,6 +59,7 @@ export default function AuthForm({ mode }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="button" disabled={busy}>{busy ? 'กำลังดำเนินการ…' : title}</button>
       </form>
+      {!registering && <p><Link to="/forgot-password" state={state}>ลืมรหัสผ่าน?</Link></p>}
       <p>
         {registering ? 'มีบัญชีอยู่แล้ว? ' : 'ยังไม่มีบัญชี? '}
         <Link to={registering ? '/login' : '/register'} state={state} replace>
