@@ -3,6 +3,27 @@
 - `frontend/` – React + Vite (JavaScript)
 - `backend/` – Node.js + Express (JavaScript)
 
+## Structure
+
+Both sides are split into the same four areas:
+
+| Area | Covers | Backend | Frontend |
+| --- | --- | --- | --- |
+| `accounts` | sign-up, login, password reset | `backend/src/accounts/` | `frontend/src/pages/accounts/` |
+| `membership` | plans, payments, webhook | `backend/src/membership/` | `frontend/src/pages/membership/` |
+| `news` | articles on the site | `backend/src/news/` | `frontend/src/pages/news/` |
+| `editions` | printed editions, Flipbook | `backend/src/editions/` | `frontend/src/pages/editions/` |
+
+In the backend, each area's `routes.js` holds its API endpoints and `src/app.js` puts them together.
+
+Shared code:
+
+- `backend/src/db/` – database schema and sample stories
+- `backend/src/shared/` – small helpers
+- `backend/test/` – API tests
+- `frontend/src/components/` – parts used by several pages
+- `frontend/src/lib/` – API client, categories and date formats
+
 ## Install
 
 ```sh
@@ -23,7 +44,7 @@ The Vite dev server forwards `/api` requests to the backend.
 
 - Needs Node.js 24+ (uses the built-in `node:sqlite`).
 - The database is created at `backend/data/news.db` on first run, filled with the fictional
-  stories in `backend/sample-articles.js`. Set `DB_PATH` to store it elsewhere.
+  stories in `backend/src/db/sample-articles.js`. Set `DB_PATH` to store it elsewhere.
 - Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies. Otherwise all visitors share
   one login limit.
 - Set `NODE_ENV=production` behind HTTPS so the session cookie is marked `Secure`.
@@ -37,9 +58,10 @@ server both features answer 503 until a real service is connected.
   "succeed" and "fail" buttons. The result arrives at `POST /api/payments/webhook`, the only place that
   grants a subscription. The webhook needs the header `Payment-Signature: t=<unix seconds>,v1=<hex>`,
   an HMAC-SHA256 of `<t>.<raw body>` with `PAYMENT_WEBHOOK_SECRET`. To connect a real provider,
-  adapt `backend/payments.js` to its checkout and signature format.
+  adapt `backend/src/membership/payments.js` to its checkout and signature format.
 - **Password reset:** the link (valid once, for 30 minutes) is printed in the backend log instead of
-  being emailed. To send email, replace the `console.log` in `POST /api/auth/forgot-password`.
+  being emailed. To send email, replace the `console.log` in
+  `POST /api/auth/forgot-password` (`backend/src/accounts/routes.js`).
 
 ## Reading page (`/read/<slug>`)
 

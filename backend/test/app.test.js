@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
-import { app } from './app.js'
-import { db } from './db.js'
-import { signWebhook } from './payments.js'
+import { app } from '../src/app.js'
+import { db } from '../src/db/db.js'
+import { signWebhook } from '../src/membership/payments.js'
 
 process.env.DEMO_MODE = '1'
 process.env.PAYMENT_WEBHOOK_SECRET = 'webhook-secret-'.repeat(3)
@@ -71,6 +71,13 @@ test('register, paywall, subscribe, expiry, logout', async () => {
   assert.match(registered.setCookie, /HttpOnly/)
   assert.equal(registered.data.user.password_hash, undefined)
   const { cookie } = registered
+
+  assert.equal((await call('/auth/profile', { body: { name: 'New' } })).status, 401)
+  assert.equal((await call('/auth/profile', { cookie, body: { name: ' ' } })).status, 400)
+  assert.equal((await call('/auth/profile', { cookie, body: { name: 'x'.repeat(81) } })).status, 400)
+  const renamed = await call('/auth/profile', { cookie, body: { name: ' New name ', email: 'other@example.com' } })
+  assert.equal(renamed.data.user.name, 'New name')
+  assert.equal(renamed.data.user.email, 'reader@example.com', 'only the name can change')
 
   const edition = '/flipbook/2026-12-17'
   assert.equal((await call(edition)).status, 401)

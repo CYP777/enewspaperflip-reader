@@ -1,8 +1,8 @@
 import { Link, useSearchParams } from 'react-router'
-import { useApi } from '../api.js'
-import Cover from '../Cover.jsx'
-import { formatDate, formatMonth, SITE, todaySlug } from '../news.js'
-import { EditionError } from './Read.jsx'
+import { useApi } from '../../lib/api.js'
+import Cover from '../../components/Cover.jsx'
+import { formatDate, formatMonth, SITE, todaySlug } from '../../lib/news.js'
+import EditionError from '../../components/EditionError.jsx'
 
 export default function Editions() {
   const [params, setParams] = useSearchParams()

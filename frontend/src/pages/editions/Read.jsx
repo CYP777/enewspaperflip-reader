@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { get, useApi } from '../api.js'
-import { formatDate, formatShortDate, SITE } from '../news.js'
-import Paywall from '../Paywall.jsx'
-import { Status } from '../Story.jsx'
-import NotFound from './NotFound.jsx'
-
-export function EditionError({ error, onRetry }) {
-  return error?.status === 401 || error?.status === 403
-    ? <Paywall>เปิดอ่านหนังสือพิมพ์ฉบับเต็มได้ทุกวัน</Paywall>
-    : <Status error={error} onRetry={onRetry} />
-}
+import { get, useApi } from '../../lib/api.js'
+import { formatDate, formatShortDate, SITE } from '../../lib/news.js'
+import EditionError from '../../components/EditionError.jsx'
+import NotFound from '../NotFound.jsx'
 
 export default function Read() {
   const { slug } = useParams()

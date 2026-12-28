@@ -1,9 +1,10 @@
 import { Link, useParams } from 'react-router'
-import { useApi } from '../api.js'
-import { categories, SITE } from '../news.js'
-import Paywall from '../Paywall.jsx'
-import { Meta, MostRead, Status, Story } from '../Story.jsx'
-import NotFound from './NotFound.jsx'
+import { useApi } from '../../lib/api.js'
+import { categories, SITE } from '../../lib/news.js'
+import Paywall from '../../components/Paywall.jsx'
+import Status from '../../components/Status.jsx'
+import { Meta, MostRead, Story } from '../../components/Story.jsx'
+import NotFound from '../NotFound.jsx'
 
 export default function Article() {
   const { id } = useParams()
