@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useOutletContext } from 'react-router'
-import { get, useApi } from '../api.js'
-import Cover from '../Cover.jsx'
-import { formatDate, formatShortDate, SITE } from '../news.js'
-import { Status } from '../Story.jsx'
+import { get, useApi } from '../../lib/api.js'
+import Cover from '../../components/Cover.jsx'
+import { formatDate, formatShortDate, SITE } from '../../lib/news.js'
+import Status from '../../components/Status.jsx'
 
 const COVER_URL_MS = 4 * 60 * 1000 // Signed cover links stop working after 5 minutes.
 const label = (e) => e.title ?? formatShortDate(new Date(e.date))

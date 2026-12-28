@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
-import { get, post, useApi } from '../api.js'
-import { SITE } from '../news.js'
-import { Status } from '../Story.jsx'
+import { get, post, useApi } from '../../lib/api.js'
+import { SITE } from '../../lib/news.js'
+import Status from '../../components/Status.jsx'
 
 // Mock payment provider. The buttons only report a result: access comes from the backend's webhook.
 export default function Pay() {

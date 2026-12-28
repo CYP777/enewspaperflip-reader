@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useOutletContext } from 'react-router'
-import { post } from '../api.js'
-import { SITE } from '../news.js'
+import { post } from '../../lib/api.js'
+import { SITE } from '../../lib/news.js'
 
 export default function AuthForm({ mode }) {
   const { user, setUser } = useOutletContext()

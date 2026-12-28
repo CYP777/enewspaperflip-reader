@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { createServer } from 'node:http'
 import { after, before, test } from 'node:test'
-import { app } from './app.js'
-import { db } from './db.js'
-import { signWebhook } from './payments.js'
+import { app } from '../src/app.js'
+import { db } from '../src/db/db.js'
+import { signWebhook } from '../src/membership/payments.js'
 
 process.env.DEMO_MODE = '1'
 process.env.PAYMENT_WEBHOOK_SECRET = 'webhook-secret-'.repeat(3)

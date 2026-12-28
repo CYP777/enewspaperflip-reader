@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { SITE } from '../news.js'
+import { SITE } from '../lib/news.js'
 
 export default function NotFound() {
   return (

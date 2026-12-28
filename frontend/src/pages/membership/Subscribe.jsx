@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
-import { post, useApi } from '../api.js'
-import { SITE } from '../news.js'
-import { Status } from '../Story.jsx'
+import { post, useApi } from '../../lib/api.js'
+import { SITE } from '../../lib/news.js'
+import Status from '../../components/Status.jsx'
 
 export default function Subscribe() {
   const { user, setUser } = useOutletContext()

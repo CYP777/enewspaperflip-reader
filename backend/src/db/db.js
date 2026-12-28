@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { sampleArticles } from './sample-articles.js'
 
-const path = process.env.DB_PATH || fileURLToPath(new URL('./data/news.db', import.meta.url))
+const path = process.env.DB_PATH || fileURLToPath(new URL('../../data/news.db', import.meta.url))
 if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
 
 export const db = new DatabaseSync(path)

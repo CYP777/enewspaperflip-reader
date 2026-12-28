@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { db } from './db.js'
-import { demoMode } from './demo.js'
+import { db } from '../db/db.js'
+import { demoMode } from '../shared/demo.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const SIGNATURE_SECONDS = 5 * 60

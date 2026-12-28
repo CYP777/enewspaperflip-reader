@@ -1,5 +1,5 @@
 import { Link, useLocation, useOutletContext } from 'react-router'
-import { SITE } from './news.js'
+import { SITE } from '../lib/news.js'
 
 export default function Paywall({ children }) {
   const { user } = useOutletContext()

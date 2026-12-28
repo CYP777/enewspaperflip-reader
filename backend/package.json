@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "DEMO_MODE=1 node --env-file-if-exists=.env --watch index.js",
-    "start": "node --env-file-if-exists=.env index.js",
+    "dev": "DEMO_MODE=1 node --env-file-if-exists=.env --watch src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js",
     "test": "DB_PATH=:memory: node --test"
   },
   "dependencies": {

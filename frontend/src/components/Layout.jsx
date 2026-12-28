@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
-import { get, post } from './api.js'
-import { categories, formatToday, SITE } from './news.js'
+import { get, post } from '../lib/api.js'
+import { categories, formatToday, SITE } from '../lib/news.js'
 
 const accountPages = ['/login', '/register', '/forgot-password', '/reset-password']
 

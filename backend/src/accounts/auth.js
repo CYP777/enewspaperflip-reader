@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
-import { db } from './db.js'
+import { db } from '../db/db.js'
 
 const scryptAsync = promisify(scrypt)
 const COOKIE = 'session'
@@ -95,5 +95,10 @@ export function loadUser(req, res, next) {
     'SELECT user_id FROM sessions WHERE token_hash = ? AND expires_at > ?',
   ).get(hashToken(token), Date.now())
   req.user = session ? getUser(session.user_id) : null
+  next()
+}
+
+export function requireUser(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบ' })
   next()
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { post } from '../api.js'
-import { SITE } from '../news.js'
+import { post } from '../../lib/api.js'
+import { SITE } from '../../lib/news.js'
 
 // Opened from the link: /reset-password#<token>
 export default function ResetPassword() {

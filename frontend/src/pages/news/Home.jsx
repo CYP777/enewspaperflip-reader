@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
-import { useApi } from '../api.js'
-import { categories, SITE } from '../news.js'
-import { MostRead, Status, Story } from '../Story.jsx'
+import { useApi } from '../../lib/api.js'
+import { categories, SITE } from '../../lib/news.js'
+import Status from '../../components/Status.jsx'
+import { MostRead, Story } from '../../components/Story.jsx'
 
 export default function Home() {
   const { data, error, retry } = useApi('/articles')
