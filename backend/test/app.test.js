@@ -72,6 +72,13 @@ test('register, paywall, subscribe, expiry, logout', async () => {
   assert.equal(registered.data.user.password_hash, undefined)
   const { cookie } = registered
 
+  assert.equal((await call('/auth/profile', { body: { name: 'New' } })).status, 401)
+  assert.equal((await call('/auth/profile', { cookie, body: { name: ' ' } })).status, 400)
+  assert.equal((await call('/auth/profile', { cookie, body: { name: 'x'.repeat(81) } })).status, 400)
+  const renamed = await call('/auth/profile', { cookie, body: { name: ' New name ', email: 'other@example.com' } })
+  assert.equal(renamed.data.user.name, 'New name')
+  assert.equal(renamed.data.user.email, 'reader@example.com', 'only the name can change')
+
   const edition = '/flipbook/2026-12-17'
   assert.equal((await call(edition)).status, 401)
   assert.equal((await call(edition, { cookie })).status, 403)

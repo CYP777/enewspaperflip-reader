@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
 import { get, post, useApi } from '../../lib/api.js'
-import { SITE } from '../../lib/news.js'
+import { FormPage } from '../../components/FormPage.jsx'
 import Status from '../../components/Status.jsx'
 
 // Mock payment provider. The buttons only report a result: access comes from the backend's webhook.
@@ -37,16 +37,14 @@ export default function Pay() {
   }
 
   return (
-    <section className="auth">
-      <title>{`ชำระเงิน | ${SITE}`}</title>
-      <h1>ชำระเงิน</h1>
+    <FormPage title="ชำระเงิน">
       <p className="price"><strong>{payment.amount.toLocaleString('th-TH')}</strong> บาท</p>
       <p>สมาชิก {payment.days} วัน ไม่มีการต่ออายุอัตโนมัติ</p>
       {payment.status === 'pending' && (
         <>
           <p className="notice">หน้าชำระเงินจำลอง ไม่มีการเก็บเงินจริง เลือกผลที่ต้องการทดสอบ</p>
-          <div className="pay-actions">
-            <button type="button" className="button" disabled={busy} onClick={() => pay(true)}>
+          <div className="mt-5 mb-6 grid justify-items-center gap-4">
+            <button type="button" className="button w-full" disabled={busy} onClick={() => pay(true)}>
               {busy ? 'กำลังดำเนินการ…' : 'จ่ายเงินสำเร็จ'}
             </button>
             <button type="button" className="link" disabled={busy} onClick={() => pay(false)}>จ่ายเงินไม่สำเร็จ</button>
@@ -61,6 +59,6 @@ export default function Pay() {
           {payment.status === 'paid' ? 'ไปอ่านหนังสือพิมพ์' : 'กลับไปเลือกแพ็กเกจ'}
         </Link>
       </p>
-    </section>
+    </FormPage>
   )
 }

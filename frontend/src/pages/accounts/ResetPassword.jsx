@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { Field, Form, FormPage } from '../../components/FormPage.jsx'
 import { post } from '../../lib/api.js'
-import { SITE } from '../../lib/news.js'
 
 // Opened from the link: /reset-password#<token>
 export default function ResetPassword() {
@@ -26,31 +26,26 @@ export default function ResetPassword() {
   }
 
   return (
-    <section className="auth">
-      <title>{`ตั้งรหัสผ่านใหม่ | ${SITE}`}</title>
-      <h1>ตั้งรหัสผ่านใหม่</h1>
+    <FormPage title="ตั้งรหัสผ่านใหม่">
       {token ? (
-        <form onSubmit={submit}>
-          <label>
-            รหัสผ่านใหม่
-            <input
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              maxLength={128}
-              aria-describedby="password-hint"
-              required
-            />
-            <small id="password-hint">อย่างน้อย 8 ตัวอักษร ตั้งแล้วทุกเครื่องจะต้องเข้าสู่ระบบใหม่</small>
-          </label>
+        <Form onSubmit={submit}>
+          <Field
+            label="รหัสผ่านใหม่"
+            hint="อย่างน้อย 8 ตัวอักษร ตั้งแล้วทุกเครื่องจะต้องเข้าสู่ระบบใหม่"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={128}
+            required
+          />
           {error && <p className="error" role="alert">{error}</p>}
           <button className="button" disabled={busy}>{busy ? 'กำลังดำเนินการ…' : 'บันทึกรหัสผ่านใหม่'}</button>
-        </form>
+        </Form>
       ) : (
         <p>ลิงก์ไม่ครบ กรุณาเปิดจากลิงก์ที่ได้รับอีกครั้ง</p>
       )}
       <p><Link to="/forgot-password">ขอลิงก์ใหม่</Link></p>
-    </section>
+    </FormPage>
   )
 }

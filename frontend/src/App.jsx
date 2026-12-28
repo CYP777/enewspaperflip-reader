@@ -10,6 +10,7 @@ import Newspaper from './pages/editions/Newspaper.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Pay from './pages/membership/Pay.jsx'
 import Read from './pages/editions/Read.jsx'
+import Profile from './pages/accounts/Profile.jsx'
 import ResetPassword from './pages/accounts/ResetPassword.jsx'
 
 const router = createBrowserRouter([
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
       { path: '/register', element: <AuthForm key="register" mode="register" /> },
       { path: '/forgot-password', element: <ForgotPassword /> },
       { path: '/reset-password', element: <ResetPassword /> },
+      { path: '/profile', element: <Profile /> },
       { path: '/pay/:id', element: <Pay /> },
       // Earlier addresses of /newspaper
       { path: '/read', element: <Navigate to="/newspaper" replace /> },

@@ -4,7 +4,7 @@ import { db } from '../db/db.js'
 import { demoMode } from '../shared/demo.js'
 import { text } from '../shared/text.js'
 import {
-  createPasswordReset, endSession, getUser, hashPassword, resetPassword, startSession, verifyPassword,
+  createPasswordReset, endSession, getUser, hashPassword, requireUser, resetPassword, startSession, verifyPassword,
 } from './auth.js'
 
 const router = Router()
@@ -21,6 +21,8 @@ const credentialLimit = attemptLimit()
 const resetLimit = attemptLimit() // separate, so asking for links does not block signing in
 
 const isPassword = (value) => typeof value === 'string' && value.length >= 8 && value.length <= 128
+const isName = (value) => value.length > 0 && value.length <= 80
+const NAME_ERROR = 'กรุณากรอกชื่อ ไม่เกิน 80 ตัวอักษร'
 const PASSWORD_ERROR = 'รหัสผ่านต้องยาว 8–128 ตัวอักษร'
 
 router.post('/auth/register', credentialLimit, async (req, res) => {
@@ -28,9 +30,7 @@ router.post('/auth/register', credentialLimit, async (req, res) => {
   const email = text(req.body?.email).toLowerCase()
   const password = req.body?.password
 
-  if (!name || name.length > 80) {
-    return res.status(400).json({ error: 'กรุณากรอกชื่อ ไม่เกิน 80 ตัวอักษร' })
-  }
+  if (!isName(name)) return res.status(400).json({ error: NAME_ERROR })
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'รูปแบบอีเมลไม่ถูกต้อง' })
   }
@@ -94,4 +94,11 @@ router.post('/auth/logout', (req, res) => {
 
 router.get('/auth/me', (req, res) => {
   res.json({ user: req.user })
+})
+
+router.post('/auth/profile', requireUser, (req, res) => {
+  const name = text(req.body?.name)
+  if (!isName(name)) return res.status(400).json({ error: NAME_ERROR })
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.user.id)
+  res.json({ user: getUser(req.user.id) })
 })

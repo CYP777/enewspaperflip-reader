@@ -47,27 +47,34 @@ export default function Layout() {
             {user === null && (
               <>
                 <Link to="/login" state={{ from }}>เข้าสู่ระบบ</Link>
-                <Link to="/register" state={{ from }} className="hide-small">สมัครบัญชี</Link>
+                <Link to="/register" state={{ from }} className="button gold">สร้างบัญชีใหม่</Link>
               </>
             )}
             {user && (
               <>
-                <span className="user-name">{user.name}</span>
-                <button type="button" className="link" onClick={logout}>ออกจากระบบ</button>
+                <button type="button" className="user-name" popoverTarget="user-menu">
+                  <span>{user.name}</span>
+                </button>
+                <div id="user-menu" className="user-menu" popover="auto">
+                  <p>{user.email}</p>
+                  <button type="button" popoverTarget="user-menu" popoverTargetAction="hide" onClick={() => navigate('/profile')}>
+                    แก้ไขโปรไฟล์
+                  </button>
+                  <button type="button" popoverTarget="user-menu" popoverTargetAction="hide" onClick={logout}>
+                    ออกจากระบบ
+                  </button>
+                </div>
               </>
-            )}
-            {user !== undefined && !user?.subscription && (
-              <Link to="/newspaper" className="button gold">สมัครสมาชิก</Link>
             )}
           </div>
         </div>
         <nav aria-label="หมวดข่าว">
           <div className="wrap">
             <NavLink to="/" end>หน้าแรก</NavLink>
+            <NavLink to="/newspaper">หนังสือพิมพ์</NavLink>
             {Object.entries(categories).map(([slug, name]) => (
               <NavLink key={slug} to={`/category/${slug}`}>{name}</NavLink>
             ))}
-            <NavLink to="/newspaper">อ่านฉบับพิมพ์</NavLink>
           </div>
         </nav>
       </header>

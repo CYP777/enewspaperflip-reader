@@ -15,7 +15,7 @@ export default function Category() {
       <title>{`ข่าว${categories[slug]} | ${SITE}`}</title>
       <h1 className="page-title">{categories[slug]}</h1>
       {data ? (
-        <div className="grid">
+        <div className="story-grid">
           {data.articles.map((a) => <Story key={a.id} article={a} level="h2" />)}
           {data.articles.length === 0 && <p>ยังไม่มีข่าวในหมวดนี้</p>}
         </div>
