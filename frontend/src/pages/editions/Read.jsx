@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { get, useApi } from '../../lib/api.js'
 import { formatDate, formatShortDate, SITE } from '../../lib/news.js'
 import EditionError from '../../components/EditionError.jsx'
+import Status from '../../components/Status.jsx'
 import NotFound from '../NotFound.jsx'
 
 export default function Read() {
@@ -37,17 +38,21 @@ export default function Read() {
           ))}
         </select>
       </div>
-      {data && <Flipbook key={slug} slug={slug} title={title} path={path} grant={data} />}
+      <Flipbook key={slug} slug={slug} title={title} path={path} grant={data} />
     </section>
   )
 }
 
+// Shows one loading message until the Flipbook has something to show. Its own loading message stays
+// hidden (site.css): switching to it would restart the spinner, which then stalls while the book is built.
 // Hands the iframe its token; message types are defined in cypenewsflip docs/embed.md.
 function Flipbook({ slug, title, path, grant }) {
   const frame = useRef(null)
   const [error, setError] = useState(null)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
+    if (!grant) return
     async function onMessage(event) {
       const target = frame.current?.contentWindow
       if (event.origin !== grant.origin || event.source !== target) return
@@ -57,6 +62,7 @@ function Flipbook({ slug, title, path, grant }) {
       )
 
       if (event.data?.type === 'flipbook:ready') send(grant.token)
+      if (event.data?.type === 'flipbook:loaded') setLoaded(true)
       if (event.data?.type === 'flipbook:token_expired') {
         try {
           send((await get(path)).token)
@@ -77,13 +83,16 @@ function Flipbook({ slug, title, path, grant }) {
   return (
     <>
       {error && <p className="error" role="alert">{error.message}</p>}
-      <iframe
-        ref={frame}
-        src={`${grant.origin}/embed/${slug}?bg=transparent`}
-        title={title}
-        allow="clipboard-write; web-share"
-        allowFullScreen
-      />
+      {!loaded && !error && <Status />}
+      {grant && (
+        <iframe
+          ref={frame}
+          src={`${grant.origin}/embed/${slug}?bg=transparent`}
+          title={title}
+          allow="clipboard-write; web-share"
+          allowFullScreen
+        />
+      )}
     </>
   )
 }

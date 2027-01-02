@@ -74,6 +74,12 @@ edition by month. Both need a `cypenewsflip` backend that has `GET /api/issues/c
    with the same value as the `cypenewsflip` backend.
 2. In `cypenewsflip/frontend/.env`: set `VITE_EMBED_ORIGINS=http://localhost:5176`, then restart it.
 
+**Loading message:** the page shows one centered spinner until the Flipbook sends `flipbook:loaded`, and
+keeps the iframe hidden until then. Deploy a `cypenewsflip` frontend that sends this message first;
+with an older one the spinner never goes away.
+
+Zooming and page turning happen inside the Flipbook; see the `cypenewsflip` README.
+
 ## Test
 
 ```sh
