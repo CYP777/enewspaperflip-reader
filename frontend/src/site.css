@@ -143,10 +143,16 @@ body:has(.epaper) :is(header, footer) { display: none; }
 }
 .epaper-bar option { background: #fff; color: var(--ink); }
 .epaper > .error { margin: 72px 20px 0; }
+.epaper > .loading { position: absolute; inset: 14px 0 0; display: grid; place-content: center; justify-items: center; gap: 15px; padding: 0; color: #171717; font-size: 1rem; }
+.epaper > .loading::before { content: ''; width: 27px; height: 27px; border: 2.7px solid; border-right-color: transparent; border-radius: 50%; animation: epaper-spin 1s linear infinite; }
+@keyframes epaper-spin { to { transform: rotate(1turn); } }
+.epaper > .loading ~ iframe { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .epaper > .loading::before { animation: none; } }
 /* No room beside a two-page spread: the controls get their own row. */
 @media (max-aspect-ratio: 9 / 5) {
   .epaper-bar { position: static; padding: 8px 12px; }
   .epaper iframe { padding-top: 0; }
+  .epaper > .loading { inset: 60px 0 0; }
   .epaper > .error { margin-top: 8px; }
 }
 
